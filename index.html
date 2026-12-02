@@ -1457,7 +1457,8 @@ function pickCard(x){
       <div><b>${x.weight&&x.weight.g?Math.round(x.weight.g)+'g':'缺'}</b><span>重量</span></div>
     </div>
     <div class="pick-foot">${srcBadges(x)}${recBadge(x.rec)}
-      ${sup&&sup.url?`<a class="alink mini" href="${esc(sup.url)}" target="_blank" rel="noopener" title="打开 1688 货源页">1688 ¥${sup.price.toFixed(2)} ↗</a>`:'<span class="alink mini" style="opacity:.55">1688 待找</span>'}
+      ${sup&&sup.url?`<a class="alink mini" href="${esc(sup.url)}" target="_blank" rel="noopener" title="主货源">主 ¥${sup.price.toFixed(2)} ↗</a>`:'<span class="alink mini" style="opacity:.55">1688 待找</span>'}
+      ${x.backup&&x.backup.url?`<span class="tag" title="备选货源">备 ¥${x.backup.price.toFixed(2)}</span>`:''}
     </div>
   </div>`;
 }
@@ -1695,7 +1696,7 @@ function supplierRows(x){
   return `<div class="tablewrap short"><table><thead><tr><th>货源</th><th class="num">¥ 价</th><th>匹配</th><th class="num">月销</th><th class="num">复购</th><th class="num">服务</th><th>渠道</th></tr></thead><tbody>
     ${x.sup_all.map(s => `<tr>
       <td><a href="${esc(s.url||'#')}" target="_blank" class="pname" style="display:block;max-width:360px">${esc(s.name||'—')}</a>
-      ${s.primary?'<span class="badge ok" style="font-size:10px">主货源</span> ':''}${s.company?`<small class="mut">${esc(s.company)}</small>`:''}</td>
+      ${s.primary?'<span class="badge ok" style="font-size:10px">主货源</span> ':''}${s.backup?'<span class="badge" style="font-size:10px">备选货源</span> ':''}${s.company?`<small class="mut">${esc(s.company)}</small>`:''}</td>
       <td class="num">${(s.price||0).toFixed(2)}</td>
       <td class="small">${esc(s.match||'—')}${s.match_reason?`<div class="mut">${esc(s.match_reason)}</div>`:''}</td>
       <td class="num">${n0(s.sold)}</td><td class="num">${(s.rep||0).toFixed(0)}%</td><td class="num">${(s.svc||0).toFixed(1)}</td>
@@ -1717,7 +1718,8 @@ function viewProduct(id){
       <div class="tags">${srcBadges(x)} ${boardChips(x)} ${recBadge(x.rec)} ${x.scored?`<span class="grade g-${esc(x.grade)}">${esc(x.grade)}</span>`:''} ${confBadge(x.conf)} ${x.month?'<span class="tag">月榜在列</span>':''}</div>
       <div class="tags" style="margin-top:10px">
         ${x.url?`<a class="alink" href="${esc(x.url)}" target="_blank">打开 TikTok 商品页 ↗</a>`:''}
-        ${sup&&sup.url?`<a class="alink" href="${esc(sup.url)}" target="_blank">打开 1688 货源 ↗</a>`:''}
+        ${sup&&sup.url?`<a class="alink" href="${esc(sup.url)}" target="_blank">主货源 ¥${sup.price.toFixed(2)} ↗</a>`:''}
+        ${x.backup&&x.backup.url?`<a class="alink" href="${esc(x.backup.url)}" target="_blank">备选 ¥${x.backup.price.toFixed(2)} ↗</a>`:'<span class="tag">无备选货源</span>'}
         <a class="alink" href="#source" data-page="source">去工作台补货源 ↗</a>
       </div>
     </div>
