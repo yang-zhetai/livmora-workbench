@@ -1345,7 +1345,7 @@ const ITEMS = D.items || [];
 const BY_ID = {}; ITEMS.forEach(x => BY_ID[x.id] = x);
 const RECN = {PRIORITY_TEST:'优先测试',WATCH:'值得观察',NEED_DATA:'需补数据',ELIMINATE:'不建议',UNSCORED:'未核算'};
 const RECC = {PRIORITY_TEST:'ok',WATCH:'',NEED_DATA:'warn',ELIMINATE:'bad',UNSCORED:'warn'};
-const BOARDC = {week:'周榜',day:'日榜',month:'月榜'};
+const BOARDC = {week:'周榜',day:'日榜',month:'月榜',overall:'总榜',live:'直播榜',video:'短视频榜',prod_card:'商品卡榜',content:'达人榜',new:'新品榜'};
 const CATN = {purchase:'采购',freight:'跨境运费',platform:'平台费',affiliate:'达人佣金',ad:'广告',refund:'退款损耗'};
 const CATV = {purchase:'--c-purchase',freight:'--c-freight',platform:'--c-platform',affiliate:'--c-affiliate',ad:'--c-ad',refund:'--c-refund'};
 const CH_META = {}; ((D.sources||{}).meta||[]).forEach(m => CH_META[m.code] = m);
