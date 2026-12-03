@@ -625,6 +625,7 @@ function sumIn(k){ return daysIn().reduce((a,b)=>a+(b[k]||0),0); }
 function cardsIn(){ return D.cards.filter(c=>inR(c.date)); }
 function uniqById(list){ const m=new Map(); for(const x of list){ if(!m.has(x.id)) m.set(x.id,x); } return [...m.values()]; }
 function picksIn(){ return uniqById(cardsIn().filter(c=>c.selected && !c.rejected)); }
+function watchIn(){ return uniqById(cardsIn().filter(c=>c.watch && !c.rejected)); }
 function rangeDays(){ return RANGE.from||RANGE.to ? Math.max(1, daysIn().length) : Math.max(1, DAYS.length); }
 function syncFilterUI(keepInputs){
   document.querySelectorAll('#segs button').forEach(b=>b.classList.toggle('on', b.dataset.p===PRESET));
@@ -638,8 +639,8 @@ function syncFilterUI(keepInputs){
 
 /* ================= 导航 ================= */
 const PAGES = [
-  {id:'select', label:'全智能AI选品', icon:'⚡', badge:()=>cardsIn().length, sub:'数据直连 · 自动筛选 · 一件导出'},
-  {id:'decide', label:'选品决策', icon:'🎯', badge:()=>((D.v2||{}).priority||0), sub:'V2 100分模型 · 总览 / 商品库 / Agent / 来源链 / 缺口 / 日报，已并入工作台'},
+  {id:'select', label:'全智能AI选品', icon:'⚡', badge:()=>picksIn().length, sub:'采集 → V2 100分判定 → 只有优先测试算入选，观察区单列'},
+  {id:'decide', label:'选品决策', icon:'🎯', badge:()=>picksIn().length, sub:'V2 100分模型 · 总览 / 商品库 / Agent / 来源链 / 缺口 / 日报，已并入工作台'},
   {id:'audit',  label:'审核队列',   icon:'✅', badge:()=>D.listing.queue.filter(x=>x.status==='pending').length, sub:'待审核 / 已通过 / 已上架 / 已驳回 · 批量拍板'},
   {id:'monitor',label:'商品监控',     icon:'📈', badge:()=>cardsIn().length, sub:'在售/候选商品的价格、销量、毛利盯盘'},
   {id:'source', label:'自动找货源',   icon:'🔍', badge:()=>cardsIn().filter(c=>!c.offers.length).length, sub:'1688 图搜/词搜同款 · 自动比价'},
@@ -717,14 +718,14 @@ function v2Mini(){
   const S=D.v2||{};
   if(!S.products) return '';
   return `<div class="v2alert" style="margin-top:2px"><span>🎯</span><div style="flex:1">
-    <b>选品系统 V2 已接入</b>：优先测试 ${int(S.priority)} 款 · 观察 ${int(S.watch)} · 补数据 ${int(S.need)} · 中位净利率 ${(S.median_margin||0).toFixed(1)}%。
+    <b>选品系统 V2 已接入</b>：全库累计优先测试 ${int(S.priority)} 款 · 观察 ${int(S.watch)} · 补数据 ${int(S.need)} · 中位净利率 ${(S.median_margin||0).toFixed(1)}%（以上为全库，不随日期筛选；本页「入选」= 区间内优先测试）。
     工作台直接采用 V2 的 100 分评分、真实菲费率与来源链，不再重复算一套。
     <div style="margin-top:6px"><button class="btn sm p" onclick="goPage('decide')">打开选品决策 →</button>
     <button class="btn sm" onclick="V2UI.go('#/products')">逛 V2 商品库</button></div></div></div>`;
 }
 function goPage(id){ page=id; location.hash='#'+id; render(); }
 function pageSelect(){
-  const picks=picksIn(), pool=cardsIn();
+  const picks=picksIn(), pool=cardsIn(), watch=watchIn();
   const f={scanned:sumIn('scanned'), candidates:pool.length,
            verified:pool.filter(c=>c.offers.length).length,
            picked:picks.length, rejected:sumIn('rejected')};
@@ -745,8 +746,8 @@ function pageSelect(){
         <span class="chip warn">${esc(RANGE.label)} · 站点 ${esc(D.region)}</span>
       </div>
       <div style="font-size:18px;font-weight:800;letter-spacing:-.3px;margin-bottom:4px">全智能 AI 选品 · 日更 ${D.target} 款</div>
-      <div class="mini" style="line-height:1.6">按「近 7 天销量 × 内容热度 × 毛利空间 × 合规风险」四维打分，<br>
-        自动淘汰价格带外/类目受限/历史重复的候选，剩下的人工只需复核。</div>
+      <div class="mini" style="line-height:1.6">候选来自榜单采集（旧四维分只用来排采集顺序），<b>入选只看 V2 100 分模型</b>：<br>
+        有货源 + 重量可信 + 净利率 ≥20% 才算「优先测试」；差一点的进下面「观察区」，缺数据/负利润的直接不进。</div>
       ${D.collect_to_miaoshou? '' : '<div class="mini" style="margin-top:6px;padding:6px 9px;border-left:2px solid var(--warn);background:var(--soft)">当前只选品、配货源：选中的款不写入妙手采集箱，等工作台定版后再统一采集。</div>'}
       <div class="metric-row" style="margin-top:12px">
         <div class="metric"><div class="k">候选商品（区间）</div><div class="v">${int(f.candidates)}<small>条</small></div></div>
@@ -784,8 +785,8 @@ function pageSelect(){
     <div class="pipe">
       ${pipeCard('01','STEP 01 · 采集','全网扫描',int(f.scanned),'条',`榜单抓取后按类目/价格带/内容热度过滤 · 区间淘汰 ${int(f.rejected)}`,100)}
       ${pipeCard('02','STEP 02 · 初筛','智能初筛',int(f.candidates),'条','按价格带、类目、跨境合规、历史已选自动过滤',100)}
-      ${pipeCard('03','STEP 03 · 核验','走势核验',int(f.verified),'款','1688 图搜同款 + 毛利测算，淘汰无货源/低毛利',f.candidates?Math.round(f.verified/f.candidates*100):0)}
-      ${pipeCard('04','STEP 04 · 入选','爆款入选',int(f.picked),'款','按四维评分取头部，进入上架队列',pct,true)}
+      ${pipeCard('03','STEP 03 · 核验','走势核验',int(f.verified),'款','1688 图搜同款 + 重量/平台费/跨境运费核算',f.candidates?Math.round(f.verified/f.candidates*100):0)}
+      ${pipeCard('04','STEP 04 · 入选','V2 优先测试',int(f.picked),'款','100 分模型 + 硬门槛（有货源·重量可信·净利≥20%）',pct,true)}
     </div>
   </div>
 
@@ -816,9 +817,15 @@ function pageSelect(){
   </div>
 
   <div class="sec">
-    <div class="sec-h">入选商品 · ${picks.length} 款 <span class="spacer"></span>
-      <span class="mini" style="letter-spacing:0">${esc(RANGE.label)} · 按评分 → 销量</span></div>
-    <div class="pgrid">${(picks.length? picks : pool.slice(0,12)).map(pcard).join('') || '<div class="mini">这个区间没有数据</div>'}</div>
+    <div class="sec-h">入选商品（V2 优先测试）· ${picks.length} 款 <span class="spacer"></span>
+      <span class="mini" style="letter-spacing:0">${esc(RANGE.label)} · 只有 V2 判 PRIORITY_TEST 的款进这里</span></div>
+    <div class="pgrid">${picks.map(pcard).join('') || '<div class="mini" style="padding:10px">这个区间没有过 V2 门槛的款——下面观察区是差一点的，缺数据/负利润的已直接排除。</div>'}</div>
+  </div>
+
+  <div class="sec">
+    <div class="sec-h">观察区 · V2 WATCH ${watch.length} 款 <span class="spacer"></span>
+      <span class="mini" style="letter-spacing:0">未达优先测试（净利偏低/重量待核）· 补数据或降本后可转入选</span></div>
+    <div class="pgrid">${watch.slice(0,12).map(pcard).join('') || '<div class="mini" style="padding:10px">这个区间没有观察款。</div>'}</div>
   </div>
 
   <div class="sec">
@@ -908,7 +915,7 @@ function pageMonitor(){
             <td style="color:${m!=null?col(m):'var(--dim2)'}">${m==null?'—':m.toFixed(1)+'%'}</td>
             <td><b>${v?v.score.toFixed(1):r.score}</b></td>
             <td>${v?v2b(v):'<span class="mini">—</span>'}</td>
-            <td>${r.rejected? '<span class="dot bad"></span> 已淘汰' : (r.selected && !r.pending_collect)? '<span class="dot"></span> 已入选' : r.selected? '<span class="dot"></span> 已入选 <span class="mini">待采集</span>' : '<span class="dot warn"></span> 候选'}</td>
+            <td>${r.rejected? '<span class="dot bad"></span> 已淘汰' : (r.selected && !r.pending_collect)? '<span class="dot"></span> 已入选' : r.selected? '<span class="dot"></span> 已入选 <span class="mini">待采集</span>' : r.collected? '<span class="dot"></span> 已入妙手箱' : r.watch? '<span class="dot"></span> 观察' : '<span class="dot warn"></span> 候选'}</td>
             <td><button class="btn sm" onclick="openUrl('${esc(r.url)}')">TikTok</button>
                 ${r.offers.length? `<button class="btn sm o" onclick="openUrl('${esc(r.offers[0].url)}')">1688</button>`:''}
                 ${v?`<button class="btn sm" onclick="v2Detail('${esc(r.id)}')">V2</button>`:''}</td>
@@ -993,7 +1000,7 @@ function startSource(){ post('/api/action',{type:'source'}).then(r=>toast(r.ok? 
 /* ================= 自动上架 ================= */
 function pageListing(){
   const L=D.listing, c=L.checks, s=L.settings||{};
-  const pending=picksIn().slice(0,60);
+  const pending=uniqById(cardsIn().filter(c=>c.selected||c.collected)).slice(0,60);
   const shopOpts = L.shops.length? L.shops.map(x=>`<option value="${x.id}" ${String(s.shop)===String(x.id)?'selected':''}>${esc(x.name)} · ${esc(x.site)}</option>`).join('')
                   : `<option>Livmora Home · 菲律宾</option>`;
   const allOk = Object.values(c).every(x=>x.ok);
