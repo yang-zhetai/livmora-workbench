@@ -532,9 +532,9 @@ html[data-theme="dark"] .v2view{
         <button data-p="all">全部</button>
       </div>
       <span class="fl">自定义</span>
-      <input type="date" id="dFrom" onchange="markCustom()">
+      <input type="date" id="dFrom" onchange="onDate('from')">
       <span class="tilde">~</span>
-      <input type="date" id="dTo" onchange="markCustom()">
+      <input type="date" id="dTo" onchange="onDate('to')">
       <button class="btn sm" onclick="applyCustom()">应用</button>
       <span class="spacer"></span>
       <span class="fsum" id="fSum">—</span>
@@ -578,27 +578,46 @@ function initRange(){
   DAYS = (D.days||[]).map(x=>x.d).sort();
   LAST = DAYS[DAYS.length-1] || D.data_date;
   FIRST = DAYS[0] || LAST;
+  /* 默认定位到今天（今天还没数据就落在最新一天），不再默认「全部」 */
+  PRESET='today';
+  const R = refDay();
+  RANGE = {from:R, to:R, label:(R===todayStr()?'今天 · ':'今天 · 最新数据 ')+fmtD(R)};
 }
 function fmtD(d){ return d ? d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6) : ''; }
 function shiftDay(d, n){ const dt=new Date(+d.slice(0,4), +d.slice(4,6)-1, +d.slice(6)); dt.setDate(dt.getDate()+n);
   const p=x=>String(x).padStart(2,'0'); return ''+dt.getFullYear()+p(dt.getMonth()+1)+p(dt.getDate()); }
 let RANGE = {from:'', to:'', label:'全部日期'};
-let PRESET = 'all';
+let PRESET = 'today';
+function todayStr(){ const d=new Date(), p=x=>String(x).padStart(2,'0');
+  return ''+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate()); }
+/* 参照日：有今天的数据就用今天，否则用最新有数据的那天（数据延迟时页面不至于全空） */
+function refDay(){ const t=todayStr(); return DAYS.indexOf(t)>=0 ? t : LAST; }
 function setPreset(p){
   PRESET = p;
-  if(p==='today') RANGE={from:LAST,to:LAST,label:'今天 · '+fmtD(LAST)};
-  else if(p==='yday'){ const y=shiftDay(LAST,-1); RANGE={from:y,to:y,label:'昨天 · '+fmtD(y)}; }
-  else if(p==='7'){ RANGE={from:shiftDay(LAST,-6),to:LAST,label:'近 7 天'}; }
-  else if(p==='30'){ RANGE={from:shiftDay(LAST,-29),to:LAST,label:'近 30 天'}; }
+  const R = refDay();
+  if(p==='today') RANGE={from:R,to:R,label:(R===todayStr()?'今天 · ':'今天 · 最新数据 ')+fmtD(R)};
+  else if(p==='yday'){ const y=shiftDay(R,-1); RANGE={from:y,to:y,label:'昨天 · '+fmtD(y)}; }
+  else if(p==='7'){ RANGE={from:shiftDay(R,-6),to:R,label:'近 7 天'}; }
+  else if(p==='30'){ RANGE={from:shiftDay(R,-29),to:R,label:'近 30 天'}; }
   else RANGE={from:'',to:'',label:'全部日期'};
   syncFilterUI(); render();
 }
-function markCustom(){ PRESET='custom'; syncFilterUI(); }
-function applyCustom(){
+/* 自定义日期：先让输入框保留用户选的值，两个都填好就自动应用，不用再点「应用」 */
+function onDate(which){
+  PRESET='custom';
+  const f=$('#dFrom'), t=$('#dTo');
+  if(which==='from' && f.value){ if(!t.value || t.value<f.value) t.value=f.value; }
+  if(which==='to' && t.value){ if(!f.value || f.value>t.value) f.value=t.value; }
+  syncFilterUI(true);
+  if(f.value && t.value) applyCustom(true);
+}
+function applyCustom(auto){
   const f=($('#dFrom').value||'').replace(/-/g,''), t=($('#dTo').value||'').replace(/-/g,'');
+  if(!f && !t){ toast('请先选择开始或结束日期'); return; }
   if(f && t && f>t){ toast('开始日期不能晚于结束日期'); return; }
   RANGE={from:f,to:t,label:(f?fmtD(f):'最早')+' ~ '+(t?fmtD(t):'最新')};
   PRESET='custom'; syncFilterUI(); render();
+  if(!auto && !daysIn().length && !cardsIn().length) toast('该区间没有数据');
 }
 function inR(d){ if(!d) return true; if(RANGE.from && d<RANGE.from) return false; if(RANGE.to && d>RANGE.to) return false; return true; }
 function daysIn(){ return (D.days||[]).filter(x=>inR(x.d)); }
@@ -607,13 +626,14 @@ function cardsIn(){ return D.cards.filter(c=>inR(c.date)); }
 function uniqById(list){ const m=new Map(); for(const x of list){ if(!m.has(x.id)) m.set(x.id,x); } return [...m.values()]; }
 function picksIn(){ return uniqById(cardsIn().filter(c=>c.selected && !c.rejected)); }
 function rangeDays(){ return RANGE.from||RANGE.to ? Math.max(1, daysIn().length) : Math.max(1, DAYS.length); }
-function syncFilterUI(){
+function syncFilterUI(keepInputs){
   document.querySelectorAll('#segs button').forEach(b=>b.classList.toggle('on', b.dataset.p===PRESET));
   const f=$('#dFrom'), t=$('#dTo');
-  if(f){ f.min=fmtD(FIRST); f.max=fmtD(LAST); t.min=fmtD(FIRST); t.max=fmtD(LAST);
-         f.value = RANGE.from? fmtD(RANGE.from):''; t.value = RANGE.to? fmtD(RANGE.to):''; }
+  if(f){ f.min=fmtD(FIRST); f.max=fmtD(todayStr()); t.min=fmtD(FIRST); t.max=fmtD(todayStr());
+         if(!keepInputs){ f.value = RANGE.from? fmtD(RANGE.from):''; t.value = RANGE.to? fmtD(RANGE.to):''; } }
   const s=$('#fSum');
-  if(s) s.textContent = `${RANGE.label} · ${rangeDays()} 天 · 候选 ${cardsIn().length} · 入选 ${picksIn().length}`;
+  if(s) s.textContent = `${RANGE.label} · ${rangeDays()} 天 · 候选 ${cardsIn().length} · 入选 ${picksIn().length}`
+      + ((!daysIn().length && !cardsIn().length) ? ' · 该区间无数据' : '');
 }
 
 /* ================= 导航 ================= */
