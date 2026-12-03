@@ -605,7 +605,7 @@ function daysIn(){ return (D.days||[]).filter(x=>inR(x.d)); }
 function sumIn(k){ return daysIn().reduce((a,b)=>a+(b[k]||0),0); }
 function cardsIn(){ return D.cards.filter(c=>inR(c.date)); }
 function uniqById(list){ const m=new Map(); for(const x of list){ if(!m.has(x.id)) m.set(x.id,x); } return [...m.values()]; }
-function picksIn(){ return uniqById(cardsIn().filter(c=>c.collected && !c.rejected)); }
+function picksIn(){ return uniqById(cardsIn().filter(c=>c.selected && !c.rejected)); }
 function rangeDays(){ return RANGE.from||RANGE.to ? Math.max(1, daysIn().length) : Math.max(1, DAYS.length); }
 function syncFilterUI(){
   document.querySelectorAll('#segs button').forEach(b=>b.classList.toggle('on', b.dataset.p===PRESET));
@@ -674,7 +674,7 @@ function rail(){
 /* ================= 选品 ================= */
 /* ================= 选品决策（V2） ================= */
 const RECN = {PRIORITY_TEST:'优先测试',WATCH:'值得观察',NEED_DATA:'需补数据',ELIMINATE:'不建议',UNSCORED:'未核算'};
-const V2SRC = {miaoshou_hot:'妙手热销榜', tiktok_backend:'TikTok后台', '1688_reverse':'1688反向', manual:'人工'};
+const V2SRC = {miaoshou_hot:'妙手热销榜', tiktok_backend:'TikTok后台', '1688_reverse':'1688反向', tiktok_keyword:'关键词榜单', manual:'人工'};
 function v2Url(id){ return '#decide/product/' + encodeURIComponent(id); }
 function v2Cls(rec){ return rec==='PRIORITY_TEST'?'ok':(rec==='WATCH'?'warn':(rec==='ELIMINATE'?'bad':(rec==='NEED_DATA'?'warn':''))); }
 function v2b(v, short){
@@ -721,11 +721,13 @@ function pageSelect(){
       <div class="chips">
         <span class="chip">● 官方数据直连</span><span class="chip">● AI 智能分词</span>
         <span class="chip">● 结果一键导出</span>
+        ${D.collect_to_miaoshou? '<span class="chip">● 自动采集到妙手</span>' : '<span class="chip warn">● 暂停写入妙手采集箱</span>'}
         <span class="chip warn">${esc(RANGE.label)} · 站点 ${esc(D.region)}</span>
       </div>
       <div style="font-size:18px;font-weight:800;letter-spacing:-.3px;margin-bottom:4px">全智能 AI 选品 · 日更 ${D.target} 款</div>
       <div class="mini" style="line-height:1.6">按「近 7 天销量 × 内容热度 × 毛利空间 × 合规风险」四维打分，<br>
         自动淘汰价格带外/类目受限/历史重复的候选，剩下的人工只需复核。</div>
+      ${D.collect_to_miaoshou? '' : '<div class="mini" style="margin-top:6px;padding:6px 9px;border-left:2px solid var(--warn);background:var(--soft)">当前只选品、配货源：选中的款不写入妙手采集箱，等工作台定版后再统一采集。</div>'}
       <div class="metric-row" style="margin-top:12px">
         <div class="metric"><div class="k">候选商品（区间）</div><div class="v">${int(f.candidates)}<small>条</small></div></div>
         <div class="metric"><div class="k">已核验货源</div><div class="v">${int(f.verified)}<small>款</small></div></div>
@@ -772,7 +774,8 @@ function pageSelect(){
     <div class="card" style="padding:10px 12px">
       <div class="chips" style="margin:0">
         <span class="chip">站点 菲律宾 PH</span><span class="chip">类目 家居日用</span>
-        <span class="chip">日采目标 ${D.target} 款</span><span class="chip">毛利下限 25%</span>
+        <span class="chip">日更目标 ${D.target} 款</span><span class="chip">毛利下限 ${D.margin_min||25}%</span>
+        <span class="chip ${D.collect_to_miaoshou?' ok':' warn'}">${D.collect_to_miaoshou?'采集到妙手：开':'采集到妙手：暂停'}</span>
         <span class="chip">价格带 ₱150–900</span><span class="chip">排除 历史已选</span>
         <span class="spacer"></span>
         <button class="btn sm" onclick="openSettings()">展开设置</button>
@@ -885,7 +888,7 @@ function pageMonitor(){
             <td style="color:${m!=null?col(m):'var(--dim2)'}">${m==null?'—':m.toFixed(1)+'%'}</td>
             <td><b>${v?v.score.toFixed(1):r.score}</b></td>
             <td>${v?v2b(v):'<span class="mini">—</span>'}</td>
-            <td>${r.rejected? '<span class="dot bad"></span> 已淘汰' : r.collected? '<span class="dot"></span> 已入选' : '<span class="dot warn"></span> 候选'}</td>
+            <td>${r.rejected? '<span class="dot bad"></span> 已淘汰' : (r.selected && !r.pending_collect)? '<span class="dot"></span> 已入选' : r.selected? '<span class="dot"></span> 已入选 <span class="mini">待采集</span>' : '<span class="dot warn"></span> 候选'}</td>
             <td><button class="btn sm" onclick="openUrl('${esc(r.url)}')">TikTok</button>
                 ${r.offers.length? `<button class="btn sm o" onclick="openUrl('${esc(r.offers[0].url)}')">1688</button>`:''}
                 ${v?`<button class="btn sm" onclick="v2Detail('${esc(r.id)}')">V2</button>`:''}</td>
